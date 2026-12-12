@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartMarks AI — Teacher Dashboard</title>
+  <link rel="stylesheet" href="/static/styles.css?v=13" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/teacher-dashboard">
+      <div class="brand-mark">SM</div>
+      <span>SmartMarks AI</span>
+    </a>
+    <div class="topbar-actions">
+      <div style="display:flex;gap:0.3rem;align-items:center;">
+        <select id="class-selector" style="width:auto;min-width:155px;max-width:210px;padding:0.38rem 0.65rem;font-size:0.82rem;"></select>
+        <button class="btn btn-sm" id="open-add-class-btn" type="button" title="Add New Class">+ Class</button>
+      </div>
+      <div style="display:flex;gap:0.3rem;align-items:center;">
+        <select id="sheet-selector" style="width:auto;min-width:170px;max-width:225px;padding:0.38rem 0.65rem;font-size:0.82rem;"></select>
+        <button class="btn btn-danger btn-sm" id="delete-sheet-btn" type="button" title="Delete selected exam sheet">🗑️</button>
+      </div>
+      <button class="btn btn-primary btn-sm" id="open-ai-btn" type="button">🎙️ Assistant &amp; Live Voice</button>
+      <button class="btn btn-sm" id="notif-btn" type="button">🔔 <span id="notif-count"></span></button>
+      <button class="btn btn-sm" id="theme-toggle-btn" type="button">🌙 Dark</button>
+      <span class="role-pill" id="nav-user-badge">Teacher</span>
+      <button class="btn btn-sm" id="signout-btn" type="button">Sign Out</button>
+    </div>
+  </header>
+
+  <div id="notif-panel" class="card hidden" style="position:fixed;right:1.5rem;top:4rem;width:320px;z-index:70;padding:0;">
+    <div style="padding:0.75rem 1rem;border-bottom:1px solid var(--border-hairline);font-weight:700;font-size:0.86rem;">Notifications</div>
+    <div id="notif-list" style="max-height:280px;overflow-y:auto;"></div>
+  </div>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1>Teacher Analytics Workspace</h1>
+        <p>Inspect score distributions, subject gaps, attendance correlations, and manage students.</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-emerald btn-sm" id="load-sample-btn" type="button">⚡ Load Sample Data</button>
+        <button class="btn btn-sm" id="export-pdf-btn" type="button">📄 Class PDF</button>
+        <button class="btn btn-sm" id="export-excel-btn" type="button">📊 Class Excel</button>
+      </div>
+    </div>
+
+    <!-- Clean Workspace Tabs -->
+    <div style="margin-bottom:1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+      <div class="tabs">
+        <button class="tab-btn active" data-tview="tview-overview" type="button">Overview &amp; Charts</button>
+        <button class="tab-btn" data-tview="tview-upload" type="button">Upload &amp; Students</button>
+        <button class="tab-btn" data-tview="tview-heatmap" type="button">Subject Heatmap</button>
+        <button class="tab-btn" data-tview="tview-rankings" type="button">Predictions &amp; Rankings</button>
+      </div>
+      <span id="active-sheet-status" class="badge badge-info hidden"></span>
+    </div>
+
+    <!-- VIEW 1: Overview & Charts -->
+    <section id="tview-overview" class="teacher-view">
+      <div class="kpi-grid">
+        <div class="card tilt-card"><div class="kpi-label">Total Students</div><div class="kpi-value" id="kpi-total">--</div><div class="kpi-sub">Active records</div></div>
+        <div class="card tilt-card"><div class="kpi-label">Class Average</div><div class="kpi-value" id="kpi-avg">--</div><div class="kpi-sub" id="kpi-range">High / Low</div></div>
+        <div class="card tilt-card"><div class="kpi-label">Overall Pass Rate</div><div class="kpi-value" id="kpi-pass">--</div><div class="kpi-sub" id="kpi-passmark">Pass threshold</div></div>
+        <div class="card tilt-card"><div class="kpi-label">Largest Subject Gap</div><div class="kpi-value" id="kpi-weak" style="font-size:1.35rem;">--</div><div class="kpi-sub" id="kpi-weak-avg">Needs focus</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:0.85rem;">Score Distribution</h3>
+          <canvas id="dist-chart" height="190"></canvas>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:0.85rem;">Subject Performance &amp; Pass Rate</h3>
+          <canvas id="subject-chart" height="190"></canvas>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:0.75rem;">Subject Gaps Breakdown</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Subject</th><th>Mean</th><th>Pass Rate</th><th>Pass / Fail</th><th>Gap vs Class</th></tr></thead>
+              <tbody id="subject-gaps-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+            <h3>Attendance vs. Marks Correlation</h3>
+            <span class="badge badge-info mono" id="corr-badge">r = --</span>
+          </div>
+          <canvas id="att-chart" height="185"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: Upload & Student Management -->
+    <section id="tview-upload" class="teacher-view hidden">
+      <div class="grid-3" id="teacher-upload-section">
+        <div class="card tilt-card">
+          <h3 style="margin-bottom:0.25rem;">Upload Class Grade Sheet</h3>
+          <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.85rem;">Upload a CSV or Excel marks file to generate charts and enable AI Q&amp;A.</p>
+          <form id="upload-grade-form">
+            <div class="form-group">
+              <label>Exam Type</label>
+              <select id="exam-name" required>
+                <option value="Midterm Exam">Midterm Exam</option>
+                <option value="Half-Yearly Exam">Half-Yearly Exam</option>
+                <option value="Quarterly Exam">Quarterly Exam</option>
+                <option value="Model Exam">Model Exam</option>
+                <option value="End-Semester Exam">End-Semester Exam</option>
+              </select>
+            </div>
+            <div class="grid-2" style="margin-bottom:0.75rem;gap:0.6rem;">
+              <div>
+                <label style="font-size:0.78rem;font-weight:600;">Semester</label>
+                <select id="semester-name">
+                  <option value="Semester 1">Semester 1</option>
+                  <option value="Semester 2">Semester 2</option>
+                  <option value="Semester 3">Semester 3</option>
+                  <option value="Semester 4">Semester 4</option>
+                  <option value="Semester 5">Semester 5</option>
+                  <option value="Semester 6">Semester 6</option>
+                  <option value="Semester 7">Semester 7</option>
+                  <option value="Semester 8">Semester 8</option>
+                </select>
+              </div>
+              <div><label style="font-size:0.78rem;font-weight:600;">Pass Mark</label><input class="input" id="pass-mark" type="number" value="40" min="1" max="99" /></div>
+            </div>
+            <div class="form-group">
+              <div class="dropzone" id="grade-dropzone">
+                <input id="grade-file" type="file" accept=".csv,.xlsx,.xls" required />
+                <div class="dropzone-title" id="grade-file-label">Drop CSV / Excel file here or click to browse</div>
+                <div class="dropzone-sub">Supports .csv, .xlsx, .xls</div>
+              </div>
+            </div>
+            <button class="btn btn-primary" id="upload-grade-btn" type="submit" style="width:100%;">Upload &amp; Analyze Marks</button>
+          </form>
+        </div>
+
+        <div class="card tilt-card">
+          <h3 style="margin-bottom:0.25rem;">Attendance &amp; Bulk Import</h3>
+          <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.85rem;">Upload attendance logs or import student rosters with duplicate detection.</p>
+          <form id="upload-att-form" style="margin-bottom:1.1rem;">
+            <div class="dropzone" style="margin-bottom:0.6rem;">
+              <input id="att-file" type="file" accept=".csv,.xlsx,.xls" required />
+              <div class="dropzone-title" id="att-file-label">Select Attendance CSV / Excel</div>
+              <div class="dropzone-sub">Auto-flags attendance below 75%</div>
+            </div>
+            <button class="btn" id="upload-att-btn" type="submit" style="width:100%;">Upload Attendance</button>
+          </form>
+          <hr style="border:none;border-top:1px solid var(--border-hairline);margin:1rem 0;" />
+          <h4 style="margin-bottom:0.5rem;font-size:0.88rem;">Bulk Import Students</h4>
+          <form id="bulk-student-form">
+            <div class="dropzone" style="margin-bottom:0.6rem;">
+              <input id="bulk-student-file" type="file" accept=".csv,.xlsx,.xls" required />
+              <div class="dropzone-title" id="bulk-file-label">Select Student Roster (.csv / .xlsx)</div>
+              <div class="dropzone-sub">Columns: full_name, email, student_code</div>
+            </div>
+            <button class="btn" id="bulk-import-btn" type="submit" style="width:100%;">Import Students</button>
+          </form>
+        </div>
+
+        <div class="card tilt-card">
+          <h3 style="margin-bottom:0.25rem;">Add Student Account</h3>
+          <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.85rem;">Teachers can register Student accounts only.</p>
+          <form id="add-student-form">
+            <div class="form-group"><label>Student Name</label><input class="input" id="stu-name" placeholder="e.g., Aarav Sharma" required /></div>
+            <div class="grid-2" style="margin-bottom:0.6rem;gap:0.6rem;">
+              <div><label style="font-size:0.78rem;font-weight:600;">Student Code</label><input class="input" id="stu-code" placeholder="e.g., STU001" required /></div>
+              <div>
+                <label style="font-size:0.78rem;font-weight:600;">Password</label>
+                <div class="pw-wrap">
+                  <input class="input" id="stu-pass" type="password" value="Student@123" required />
+                  <button class="pw-eye" type="button" data-target="stu-pass">👁️</button>
+                </div>
+              </div>
+            </div>
+            <div class="form-group"><label>Email Address</label><input class="input" id="stu-email" type="email" placeholder="aarav@school.edu" required /></div>
+            <button class="btn btn-primary" id="add-stu-btn" type="submit" style="width:100%;">+ Register Student</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Teacher's Student Management Table (Edit / Delete Students Only) -->
+      <div class="card tilt-card" style="margin-top:1.25rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+          <div>
+            <h3>Manage Students</h3>
+            <p style="font-size:0.8rem;color:var(--text-muted);">Edit student name, code, email, password, or remove student accounts.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Code</th><th>Email</th><th>Password</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="teacher-students-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Attendance Management Table -->
+      <div class="card tilt-card" style="margin-top:1.25rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+          <div>
+            <h3>Attendance Management</h3>
+            <p style="font-size:0.8rem;color:var(--text-muted);">View and edit student attendance days and percentage (alerts below 75%).</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Code</th><th>Student Name</th><th>Attended / Total</th><th>Attendance %</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody id="teacher-att-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Edit Student Modal -->
+    <div id="edit-student-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:80;display:grid;place-items:center;padding:1rem;">
+      <div class="card" style="width:100%;max-width:420px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h3>Edit Student</h3>
+          <button class="btn btn-sm" id="close-edit-stu-modal" type="button">✕</button>
+        </div>
+        <form id="edit-student-form">
+          <input type="hidden" id="es-id" />
+          <div class="form-group"><label>Full Name</label><input class="input" id="es-name" required /></div>
+          <div class="form-group"><label>Student Code</label><input class="input" id="es-code" /></div>
+          <div class="form-group"><label>Email</label><input class="input" id="es-email" type="email" required /></div>
+          <div class="form-group">
+            <label>New Password (leave blank to keep)</label>
+            <div class="pw-wrap">
+              <input class="input" id="es-pass" type="password" placeholder="Optional new password" />
+              <button class="pw-eye" type="button" data-target="es-pass">👁️</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <select id="es-active"><option value="true">Active</option><option value="false">Suspended</option></select>
+          </div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">Save Student Changes</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- VIEW 3: Smart Subject Heatmap -->
+    <section id="tview-heatmap" class="teacher-view hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;flex-wrap:wrap;gap:0.6rem;">
+          <div>
+            <h3>Smart Subject Heatmap</h3>
+            <p style="font-size:0.82rem;color:var(--text-muted);">Color-coded student performance matrix highlighting support-needed areas.</p>
+          </div>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="open-add-subj-btn" type="button">+ Add Subject</button>
+            <button class="btn btn-sm" id="open-rename-subj-btn" type="button">✏️ Rename Subject</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="heatmap-table"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: Predictions & Leaderboard -->
+    <section id="tview-rankings" class="teacher-view hidden">
+      <div class="grid-2">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;flex-wrap:wrap;gap:0.5rem;">
+            <h3>AI Performance Predictions</h3>
+            <span class="badge badge-warn">Estimate — Not Guaranteed</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Student</th><th>Current</th><th>Predicted</th><th>Trend</th><th>Risk</th></tr></thead>
+              <tbody id="pred-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:0.75rem;">Class Leaderboard</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Rank</th><th>Student</th><th>Avg %</th><th>Grade</th><th>Percentile</th><th>Report</th></tr></thead>
+              <tbody id="leaderboard-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+    <!-- Edit Student & Marks Modal (from Uploaded Marks List / Heatmap) -->
+    <div id="edit-sheet-student-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:85;display:grid;place-items:center;padding:1rem;overflow-y:auto;">
+      <div class="card" style="width:100%;max-width:520px;max-height:90vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h3>Edit Student Marks &amp; Login</h3>
+          <button class="btn btn-sm" id="close-edit-sheet-stu-modal" type="button">✕</button>
+        </div>
+        <form id="edit-sheet-student-form">
+          <input type="hidden" id="ess-orig-code" />
+          <div class="grid-2" style="gap:0.6rem;margin-bottom:0.6rem;">
+            <div><label style="font-size:0.78rem;font-weight:600;">Student Name</label><input class="input" id="ess-name" required /></div>
+            <div><label style="font-size:0.78rem;font-weight:600;">Student Code / ID</label><input class="input" id="ess-code" required /></div>
+          </div>
+          <div class="grid-2" style="gap:0.6rem;margin-bottom:0.85rem;">
+            <div><label style="font-size:0.78rem;font-weight:600;">Login Email</label><input class="input" id="ess-email" type="email" required /></div>
+            <div>
+              <label style="font-size:0.78rem;font-weight:600;">Password</label>
+              <div class="pw-wrap">
+                <input class="input" id="ess-pass" type="text" placeholder="Enter password" />
+                <button class="pw-eye" type="button" data-target="ess-pass">🙈</button>
+              </div>
+            </div>
+          </div>
+          <hr style="border:none;border-top:1px solid var(--border-hairline);margin:0.75rem 0;" />
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+            <h4 style="font-size:0.86rem;">Attendance</h4>
+            <span class="badge badge-info mono" id="ess-att-preview">--%</span>
+          </div>
+          <div class="grid-2" style="gap:0.6rem;margin-bottom:0.85rem;">
+            <div><label style="font-size:0.76rem;font-weight:600;">Attended Days</label><input class="input" id="ess-att-days" type="number" min="0" value="90" /></div>
+            <div><label style="font-size:0.76rem;font-weight:600;">Total Days</label><input class="input" id="ess-tot-days" type="number" min="1" value="100" /></div>
+          </div>
+          <hr style="border:none;border-top:1px solid var(--border-hairline);margin:0.75rem 0;" />
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;gap:0.5rem;flex-wrap:wrap;">
+            <h4 style="font-size:0.86rem;">Subject Marks (0 - 100)</h4>
+            <div style="display:flex;gap:0.35rem;align-items:center;">
+              <input class="input" id="ess-new-subj" placeholder="New Subject" style="width:130px;padding:0.32rem 0.55rem;font-size:0.78rem;" />
+              <input class="input" id="ess-new-score" type="number" min="0" max="100" value="0" style="width:65px;padding:0.32rem 0.45rem;font-size:0.78rem;" />
+              <button class="btn btn-sm" id="ess-add-subj-btn" type="button">+ Add</button>
+            </div>
+          </div>
+          <div id="ess-marks-grid" class="grid-2" style="gap:0.6rem;margin-bottom:1rem;"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">Save Marks, Attendance &amp; Login</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Add New Classroom Modal -->
+    <div id="add-class-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:85;display:grid;place-items:center;padding:1rem;">
+      <div class="card" style="width:100%;max-width:450px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h3>Add New Classroom</h3>
+          <button class="btn btn-sm" id="close-add-class-modal" type="button">✕</button>
+        </div>
+        <form id="add-class-form">
+          <div class="grid-2" style="gap:0.6rem;margin-bottom:0.6rem;">
+            <div><label style="font-size:0.78rem;font-weight:600;">Classroom Code</label><input class="input" id="nc-code" placeholder="e.g., 002" value="002" required /></div>
+            <div>
+              <label style="font-size:0.78rem;font-weight:600;">Degree</label>
+              <select id="nc-degree">
+                <option value="B.E.">B.E.</option>
+                <option value="B.Tech">B.Tech</option>
+                <option value="B.Sc">B.Sc</option>
+                <option value="M.Sc">M.Sc</option>
+                <option value="MCA">MCA</option>
+                <option value="MBA">MBA</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group"><label>Department</label><input class="input" id="nc-dept" value="Computer Science &amp; Engineering" required /></div>
+          <div class="grid-2" style="gap:0.6rem;margin-bottom:0.9rem;">
+            <div><label style="font-size:0.78rem;font-weight:600;">Class / Section Name</label><input class="input" id="nc-name" placeholder="e.g., CSE - Section B" required /></div>
+            <div>
+              <label style="font-size:0.78rem;font-weight:600;">Semester</label>
+              <select id="nc-sem">
+                <option value="Semester 1">Semester 1</option>
+                <option value="Semester 2">Semester 2</option>
+                <option value="Semester 3">Semester 3</option>
+                <option value="Semester 4">Semester 4</option>
+                <option value="Semester 5">Semester 5</option>
+                <option value="Semester 6">Semester 6</option>
+                <option value="Semester 7">Semester 7</option>
+                <option value="Semester 8">Semester 8</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">Create Classroom</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Collapsible Side AI Assistant Drawer -->
+  <aside class="ai-drawer" id="ai-drawer">
+    <div class="ai-drawer-header">
+      <div>
+        <strong style="font-size:0.95rem;">SmartMarks AI Assistant</strong>
+        <div style="font-size:0.74rem;color:var(--text-muted);">Gemini 4 Hydrogen • Class Analytics</div>
+      </div>
+      <div style="display:flex;gap:0.4rem;align-items:center;">
+        <select id="ai-lang-select" style="width:auto;padding:0.32rem 0.5rem;font-size:0.78rem;">
+          <option value="Auto-Detect" selected>Auto-Detect</option>
+          <option value="English">English</option>
+          <option value="Tamil">தமிழ் (Tamil)</option>
+          <option value="Hindi">हिन्दी (Hindi)</option>
+          <option value="Spanish">Español</option>
+          <option value="French">Français</option>
+        </select>
+        <button class="btn btn-sm" id="close-ai-btn" type="button">✕</button>
+      </div>
+    </div>
+
+    <div class="voice-bar">
+      <div class="voice-orb-wrap">
+        <canvas id="voice-orb-canvas" width="40" height="40"></canvas>
+        <div>
+          <div style="font-size:0.8rem;font-weight:700;">Gemini 4 Live</div>
+          <div id="voice-status-text" style="font-size:0.73rem;color:var(--text-muted);">Gemini 4 Live ready</div>
+        </div>
+      </div>
+      <button class="btn btn-emerald btn-sm" id="live-voice-btn" type="button">🎙️ Live Voice</button>
+    </div>
+
+    <div class="chat-messages" id="chat-messages"></div>
+
+    <div class="quick-chips">
+      <button class="chip" data-prompt="Which subject has the largest gap and lowest pass rate?">Subject gaps</button>
+      <button class="chip" data-prompt="List students who scored below pass mark and need support.">At-risk students</button>
+      <button class="chip" data-prompt="Summarize overall class average and top performers.">Class summary</button>
+    </div>
+
+    <div class="chat-input-bar">
+      <input class="input" id="chat-input" placeholder="Ask about averages, pass rates, gaps..." />
+      <button class="btn btn-primary btn-sm" id="chat-send-btn" type="button">Send</button>
+    </div>
+  </aside>
+
+  <script src="/static/ui3d.js?v=13"></script>
+  <script src="/static/auth.js?v=13"></script>
+  <script src="/static/assistant.js?v=13"></script>
+  <script src="/static/voice.js?v=13"></script>
+  <script src="/static/teacher.js?v=13"></script>
+</body>
+</html>

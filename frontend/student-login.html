@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartMarks AI — Student Login</title>
+  <link rel="stylesheet" href="/static/styles.css?v=13" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.min.js"></script>
+</head>
+<body>
+  <div class="login-shell">
+    <section class="login-showcase">
+      <canvas id="login-3d-canvas"></canvas>
+      <div class="brand" style="color:#fff;position:relative;z-index:2;">
+        <div class="brand-mark">SM</div>
+        <span>SmartMarks AI • Student Portal</span>
+      </div>
+      <div class="showcase-content">
+        <h1>View your marks, clearly.</h1>
+        <p>Sign in with your Student Email or Student Code to check your total marks, overall percentage, subject-wise scores, and ask our AI assistant directly.</p>
+        <div class="feature-pills">
+          <span class="feature-pill">Total Marks &amp; Percentage</span>
+          <span class="feature-pill">Subject-Wise Scores</span>
+          <span class="feature-pill">PDF Report Card</span>
+          <span class="feature-pill">AI &amp; Live Voice</span>
+        </div>
+      </div>
+      <div style="position:relative;z-index:2;font-size:0.82rem;color:#94a3b8;">
+        <a href="/login" style="color:#93c5fd;text-decoration:none;">← Teacher / Admin / Parent Login</a>
+      </div>
+    </section>
+
+    <section class="login-panel">
+      <div class="card tilt-card auth-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;">
+          <span class="badge badge-info">Student Portal</span>
+          <button class="btn btn-sm" id="theme-toggle-btn" type="button">🌙 Dark</button>
+        </div>
+
+        <h2 style="margin-bottom:0.25rem;">Student Sign In</h2>
+        <p style="font-size:0.86rem;color:var(--text-muted);margin-bottom:1.25rem;">Enter your Student Email or Student Code (e.g., STU001) and password.</p>
+
+        <div id="stu-auth-error" class="badge badge-fail hidden" style="width:100%;padding:0.55rem 0.75rem;border-radius:10px;margin-bottom:1rem;"></div>
+
+        <form id="student-login-form">
+          <div class="form-group">
+            <label for="stu-identifier">Student Email or Student Code</label>
+            <input class="input" id="stu-identifier" type="text" placeholder="e.g., STU001 or student@school.edu" required />
+          </div>
+
+          <div class="form-group">
+            <label for="stu-password">Password</label>
+            <div class="pw-wrap">
+              <input class="input" id="stu-password" type="password" placeholder="Enter your password" required />
+              <button class="pw-eye" type="button" data-target="stu-password" aria-label="Toggle password">👁️</button>
+            </div>
+          </div>
+
+          <button class="btn btn-primary" id="stu-login-btn" type="submit" style="width:100%;padding:0.7rem;">Sign In to My Marks</button>
+        </form>
+
+        <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border-hairline);display:flex;justify-content:space-between;align-items:center;font-size:0.8rem;">
+          <span style="color:var(--text-muted);">Staff or Admin?</span>
+          <a href="/login" style="color:var(--accent-primary);font-weight:600;text-decoration:none;">Go to Staff Login →</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/ui3d.js?v=13"></script>
+  <script src="/static/auth.js?v=13"></script>
+  <script>
+    (function () {
+      const existing = getToken();
+      const user = getStoredUser();
+      if (existing && user && user.role === 'student') window.location.href = '/student-dashboard';
+
+      const errBox = document.getElementById('stu-auth-error');
+      const btn = document.getElementById('stu-login-btn');
+
+      document.getElementById('student-login-form').onsubmit = async (e) => {
+        e.preventDefault();
+        errBox.classList.add('hidden');
+        btn.disabled = true;
+        btn.textContent = 'Signing in...';
+        try {
+          const data = await apiFetch('/api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({
+              email: document.getElementById('stu-identifier').value.trim(),
+              password: document.getElementById('stu-password').value,
+              role: 'student',
+            }),
+          });
+          saveSession(data.token, data.user);
+          window.location.href = '/student-dashboard';
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign In to My Marks';
+        }
+      };
+    })();
+  </script>
+</body>
+</html>

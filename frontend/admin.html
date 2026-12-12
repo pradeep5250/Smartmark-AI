@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartMarks AI — Admin Control Center</title>
+  <link rel="stylesheet" href="/static/styles.css?v=13" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/admin">
+      <div class="brand-mark">SM</div>
+      <span>SmartMarks AI</span>
+    </a>
+    <div class="topbar-actions">
+      <a class="btn btn-sm" href="/teacher-dashboard">📊 Teacher View</a>
+      <button class="btn btn-primary btn-sm" id="open-ai-btn" type="button">🎙️ Assistant &amp; Live Voice</button>
+      <button class="btn btn-sm" id="theme-toggle-btn" type="button">🌙 Dark</button>
+      <span class="role-pill" id="nav-user-badge">Admin</span>
+      <button class="btn btn-sm" id="signout-btn" type="button">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1>Admin Control Center</h1>
+        <p>Manage Teacher, Student &amp; Parent permissions, user accounts, parent-child links, classes, audit logs, and separate user chat history.</p>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-perms">Permissions</button>
+        <button class="tab-btn" data-tab="tab-users">Users &amp; Links</button>
+        <button class="tab-btn" data-tab="tab-classes">Classes &amp; Audit</button>
+        <button class="tab-btn" data-tab="tab-chats">User Chat History</button>
+      </div>
+    </div>
+
+    <!-- Tab 1: Permission Matrix -->
+    <section id="tab-perms" class="admin-tab">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <div>
+            <h3>Role Permission Matrix</h3>
+            <p style="font-size:0.82rem;color:var(--text-muted);">Changes take effect immediately across all API endpoints and dashboards.</p>
+          </div>
+          <button class="btn btn-primary btn-sm" id="save-perms-btn" type="button">Save Permissions</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Permission</th><th>Teacher</th><th>Student</th><th>Parent</th></tr>
+            </thead>
+            <tbody id="perms-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Users & Parent-Student Links -->
+    <section id="tab-users" class="admin-tab hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:0.75rem;">Create User (Any Role)</h3>
+          <form id="admin-create-user-form">
+            <div class="grid-2" style="gap:0.6rem;margin-bottom:0.6rem;">
+              <div><label style="font-size:0.78rem;font-weight:600;">Full Name</label><input class="input" id="au-name" required /></div>
+              <div><label style="font-size:0.78rem;font-weight:600;">Email</label><input class="input" id="au-email" type="email" required /></div>
+            </div>
+            <div class="grid-3" style="gap:0.6rem;margin-bottom:0.75rem;">
+              <div>
+                <label style="font-size:0.78rem;font-weight:600;">Role</label>
+                <select id="au-role">
+                  <option value="teacher">Teacher</option>
+                  <option value="student">Student</option>
+                  <option value="parent">Parent</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <div id="au-code-wrap" class="hidden"><label style="font-size:0.78rem;font-weight:600;">Student Code</label><input class="input" id="au-code" placeholder="e.g., STU001" /></div>
+              <div>
+                <label style="font-size:0.78rem;font-weight:600;">Password</label>
+                <div class="pw-wrap">
+                  <input class="input" id="au-pass" type="password" value="Welcome@123" required />
+                  <button class="pw-eye" type="button" data-target="au-pass">👁️</button>
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" type="submit">Create User</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:0.75rem;">Link Parent to Student</h3>
+          <form id="link-parent-form">
+            <div class="grid-2" style="gap:0.6rem;margin-bottom:0.75rem;">
+              <div><label style="font-size:0.78rem;font-weight:600;">Parent Account</label><select id="link-parent-sel"></select></div>
+              <div><label style="font-size:0.78rem;font-weight:600;">Student Account</label><select id="link-student-sel"></select></div>
+            </div>
+            <button class="btn btn-emerald btn-sm" type="submit">Link Parent &amp; Child</button>
+          </form>
+          <div id="links-list" style="margin-top:0.85rem;font-size:0.82rem;"></div>
+        </div>
+      </div>
+
+      <div class="card tilt-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;flex-wrap:wrap;gap:0.5rem;">
+          <h3>All Registered Users</h3>
+          <input class="input" id="admin-user-search" placeholder="Search name, email, role..." style="width:240px;" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Email</th><th>Password</th><th>Role</th><th>Code</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="users-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Classes & Audit Logs -->
+    <section id="tab-classes" class="admin-tab hidden">
+      <div class="grid-2">
+        <div class="card tilt-card">
+          <h3 style="margin-bottom:0.75rem;">Create Department &amp; Classroom</h3>
+          <form id="create-class-form">
+            <div class="grid-3" style="gap:0.6rem;margin-bottom:0.6rem;">
+              <div><label style="font-size:0.78rem;font-weight:600;">Classroom Code</label><input class="input" id="cc-room" value="001" required /></div>
+              <div>
+                <label style="font-size:0.78rem;font-weight:600;">Degree</label>
+                <select id="cc-degree">
+                  <option value="B.E.">B.E.</option>
+                  <option value="B.Tech">B.Tech</option>
+                  <option value="B.Sc">B.Sc</option>
+                  <option value="M.Sc">M.Sc</option>
+                  <option value="MCA">MCA</option>
+                  <option value="MBA">MBA</option>
+                </select>
+              </div>
+              <div><label style="font-size:0.78rem;font-weight:600;">Dept Code</label><input class="input" id="cc-code" placeholder="CSE" required /></div>
+            </div>
+            <div class="grid-3" style="gap:0.6rem;margin-bottom:0.75rem;">
+              <div><label style="font-size:0.78rem;font-weight:600;">Department Name</label><input class="input" id="cc-dept" placeholder="Computer Science" required /></div>
+              <div><label style="font-size:0.78rem;font-weight:600;">Class Name</label><input class="input" id="cc-name" placeholder="CSE - Section B" required /></div>
+              <div>
+                <label style="font-size:0.78rem;font-weight:600;">Semester</label>
+                <select id="cc-sem">
+                  <option value="Semester 1">Semester 1</option>
+                  <option value="Semester 2">Semester 2</option>
+                  <option value="Semester 3">Semester 3</option>
+                  <option value="Semester 4">Semester 4</option>
+                  <option value="Semester 5">Semester 5</option>
+                  <option value="Semester 6">Semester 6</option>
+                  <option value="Semester 7">Semester 7</option>
+                  <option value="Semester 8">Semester 8</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" type="submit">Add Classroom</button>
+          </form>
+          <div id="classes-list" style="margin-top:1rem;"></div>
+          <div id="admin-class-inspector" class="hidden" style="margin-top:1rem;padding:0.85rem;border:1px solid var(--border-hairline);border-radius:10px;background:var(--bg-canvas);"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:0.75rem;">Admin Audit Logs</h3>
+          <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
+            <table>
+              <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th></tr></thead>
+              <tbody id="audit-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Separate User Chat & Voice History Viewer -->
+    <section id="tab-chats" class="admin-tab hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:0.75rem;">Select User to Inspect Chats</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>User</th><th>Role</th><th>Action</th></tr></thead>
+              <tbody id="chat-users-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3 id="chat-audit-title" style="margin-bottom:0.75rem;">Separate User Chat &amp; Voice History</h3>
+          <div id="chat-audit-messages" style="max-height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:0.6rem;">
+            <div style="color:var(--text-muted);font-size:0.86rem;">Click "View Chats" on any user to inspect their separate text and voice conversation logs.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Edit User Modal (Admin can edit Teacher, Student, Parent) -->
+  <div id="edit-user-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:80;display:grid;place-items:center;padding:1rem;">
+    <div class="card" style="width:100%;max-width:440px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <h3>Edit User Account</h3>
+        <button class="btn btn-sm" id="close-edit-user-modal" type="button">✕</button>
+      </div>
+      <form id="edit-user-form">
+        <input type="hidden" id="eu-id" />
+        <div class="form-group"><label>Full Name</label><input class="input" id="eu-name" required /></div>
+        <div class="form-group"><label>Email</label><input class="input" id="eu-email" type="email" required /></div>
+        <div class="grid-2" style="gap:0.6rem;margin-bottom:0.85rem;">
+          <div>
+            <label style="font-size:0.78rem;font-weight:600;">Role</label>
+            <select id="eu-role">
+              <option value="teacher">Teacher</option>
+              <option value="student">Student</option>
+              <option value="parent">Parent</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div><label style="font-size:0.78rem;font-weight:600;">Student Code</label><input class="input" id="eu-code" placeholder="Optional" /></div>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <div class="pw-wrap">
+            <input class="input" id="eu-pass" type="text" placeholder="Enter new password" />
+            <button class="pw-eye" type="button" data-target="eu-pass">🙈</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="eu-active"><option value="true">Active</option><option value="false">Suspended</option></select>
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%;">Save Changes</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Collapsible Side AI Assistant Drawer -->
+  <aside class="ai-drawer" id="ai-drawer">
+    <div class="ai-drawer-header">
+      <div>
+        <strong style="font-size:0.95rem;">SmartMarks AI Assistant</strong>
+        <div style="font-size:0.74rem;color:var(--text-muted);">RAG + Gemini 4 Hydrogen</div>
+      </div>
+      <div style="display:flex;gap:0.4rem;align-items:center;">
+        <select id="ai-lang-select" style="width:auto;padding:0.32rem 0.5rem;font-size:0.78rem;">
+          <option value="Auto-Detect" selected>Auto-Detect</option>
+          <option value="English">English</option>
+          <option value="Tamil">தமிழ் (Tamil)</option>
+          <option value="Hindi">हिन्दी (Hindi)</option>
+          <option value="Spanish">Español</option>
+          <option value="French">Français</option>
+        </select>
+        <button class="btn btn-sm" id="close-ai-btn" type="button">✕</button>
+      </div>
+    </div>
+    <div class="voice-bar">
+      <div class="voice-orb-wrap">
+        <canvas id="voice-orb-canvas" width="40" height="40"></canvas>
+        <div>
+          <div style="font-size:0.8rem;font-weight:700;">Gemini 4 Live</div>
+          <div id="voice-status-text" style="font-size:0.73rem;color:var(--text-muted);">Gemini 4 Live ready</div>
+        </div>
+      </div>
+      <button class="btn btn-emerald btn-sm" id="live-voice-btn" type="button">🎙️ Live Voice</button>
+    </div>
+    <div class="chat-messages" id="chat-messages"></div>
+    <div class="quick-chips">
+      <button class="chip" data-prompt="Summarize class performance and weakest subject.">Class summary</button>
+      <button class="chip" data-prompt="Which students need immediate academic support?">At-risk students</button>
+    </div>
+    <div class="chat-input-bar">
+      <input class="input" id="chat-input" placeholder="Ask about averages, pass rates, gaps..." />
+      <button class="btn btn-primary btn-sm" id="chat-send-btn" type="button">Send</button>
+    </div>
+  </aside>
+
+  <script src="/static/ui3d.js?v=13"></script>
+  <script src="/static/auth.js?v=13"></script>
+  <script src="/static/assistant.js?v=13"></script>
+  <script src="/static/voice.js?v=13"></script>
+  <script src="/static/admin.js?v=13"></script>
+</body>
+</html>

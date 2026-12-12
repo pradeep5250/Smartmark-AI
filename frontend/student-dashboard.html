@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartMarks AI — My Marks</title>
+  <link rel="stylesheet" href="/static/styles.css?v=13" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/student-dashboard">
+      <div class="brand-mark">SM</div>
+      <span>SmartMarks AI</span>
+    </a>
+    <div class="topbar-actions">
+      <select id="stu-sheet-selector" style="width:auto;min-width:170px;padding:0.38rem 0.65rem;font-size:0.82rem;"></select>
+      <button class="btn btn-primary btn-sm" id="open-ai-btn" type="button">🎙️ Assistant &amp; Live Voice</button>
+      <button class="btn btn-sm" id="theme-toggle-btn" type="button">🌙 Dark</button>
+      <span class="role-pill" id="nav-user-badge">Student</span>
+      <button class="btn btn-sm" id="signout-btn" type="button">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 id="stu-welcome">My Academic Results</h1>
+        <p id="stu-exam-meta">View your total marks, overall percentage, and subject-wise scores.</p>
+      </div>
+      <button class="btn btn-sm" id="download-my-pdf" type="button">📄 Download My Report Card PDF</button>
+    </div>
+
+    <div id="stu-empty-state" class="card hidden" style="text-align:center;padding:2.5rem;">
+      <h3 style="margin-bottom:0.4rem;">No Marks Found Yet</h3>
+      <p style="color:var(--text-muted);font-size:0.9rem;">Your teacher has not uploaded marks matching your Student Code or Name yet.</p>
+    </div>
+
+    <div id="stu-marks-content">
+      <div class="kpi-grid">
+        <div class="card tilt-card">
+          <div class="kpi-label">Total Marks</div>
+          <div class="kpi-value" id="stu-total">--</div>
+          <div class="kpi-sub" id="stu-max-total">Out of --</div>
+        </div>
+        <div class="card tilt-card">
+          <div class="kpi-label">Overall Percentage</div>
+          <div class="kpi-value" id="stu-pct">--</div>
+          <div class="kpi-sub">Calculated across all subjects</div>
+        </div>
+        <div class="card tilt-card">
+          <div class="kpi-label">Grade &amp; Status</div>
+          <div class="kpi-value" id="stu-grade">--</div>
+          <div class="kpi-sub" id="stu-status">--</div>
+        </div>
+        <div class="card tilt-card">
+          <div class="kpi-label">Attendance</div>
+          <div class="kpi-value" id="stu-att">--</div>
+          <div class="kpi-sub" id="stu-att-days">Attended / Total</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:0.85rem;">Subject-Wise Marks</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Subject</th>
+                  <th>Marks Obtained</th>
+                  <th>Max Marks</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="stu-subjects-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:0.85rem;">Subject Score Breakdown</h3>
+          <canvas id="stu-subj-chart" height="210"></canvas>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Collapsible Side AI Assistant Drawer -->
+  <aside class="ai-drawer" id="ai-drawer">
+    <div class="ai-drawer-header">
+      <div>
+        <strong style="font-size:0.95rem;">My Marks AI Assistant</strong>
+        <div style="font-size:0.74rem;color:var(--text-muted);">Ask about your marks &amp; percentage</div>
+      </div>
+      <div style="display:flex;gap:0.4rem;align-items:center;">
+        <select id="ai-lang-select" style="width:auto;padding:0.32rem 0.5rem;font-size:0.78rem;">
+          <option value="Auto-Detect" selected>Auto-Detect</option>
+          <option value="English">English</option>
+          <option value="Tamil">தமிழ் (Tamil)</option>
+          <option value="Hindi">हिन्दी (Hindi)</option>
+          <option value="Spanish">Español</option>
+          <option value="French">Français</option>
+        </select>
+        <button class="btn btn-sm" id="close-ai-btn" type="button">✕</button>
+      </div>
+    </div>
+
+    <div class="voice-bar">
+      <div class="voice-orb-wrap">
+        <canvas id="voice-orb-canvas" width="40" height="40"></canvas>
+        <div>
+          <div style="font-size:0.8rem;font-weight:700;">Gemini 4 Live</div>
+          <div id="voice-status-text" style="font-size:0.73rem;color:var(--text-muted);">Gemini 4 Live ready</div>
+        </div>
+      </div>
+      <button class="btn btn-emerald btn-sm" id="live-voice-btn" type="button">🎙️ Live Voice</button>
+    </div>
+
+    <div class="chat-messages" id="chat-messages"></div>
+
+    <div class="quick-chips">
+      <button class="chip" data-prompt="What is my total mark and overall percentage?">Total &amp; Percentage</button>
+      <button class="chip" data-prompt="Show my subject-wise marks.">Subject marks</button>
+      <button class="chip" data-prompt="Which subject is my lowest mark?">Lowest subject</button>
+    </div>
+
+    <div class="chat-input-bar">
+      <input class="input" id="chat-input" placeholder="Ask about your marks or percentage..." />
+      <button class="btn btn-primary btn-sm" id="chat-send-btn" type="button">Send</button>
+    </div>
+  </aside>
+
+  <script src="/static/ui3d.js?v=13"></script>
+  <script src="/static/auth.js?v=13"></script>
+  <script src="/static/assistant.js?v=13"></script>
+  <script src="/static/voice.js?v=13"></script>
+  <script src="/static/student.js?v=13"></script>
+</body>
+</html>
