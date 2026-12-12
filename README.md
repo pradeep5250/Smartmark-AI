@@ -1,101 +1,55 @@
-# SmartMarks AI — Academic Analytics & Live Voice Platform
+<div align="center">
 
-**SmartMarks AI** is a multi-role academic analytics and student marks intelligence web application built with **Python (FastAPI)**, **SQLite**, **Pandas**, **Chart.js**, **Three.js**, **RAG**, and **Gemini AI (`gemini-4-hydrogen` + `gemini-4-live`)**.
+# SmartMarks AI
 
-It empowers **Administrators**, **Teachers**, **Students**, and **Parents** with deterministic grade analytics, attendance tracking, downloadable PDF/Excel reports, strict role-based privacy, and a collapsible multilingual Side AI Assistant with real-time **Gemini 4 Live** voice interaction.
+**Upload class grade sheets, visualize score distributions & subject gaps, manage classrooms & attendance, and talk to your academic data in any language.**
 
----
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?style=flat-square&logo=fastapi&logoColor=white)
+![Gemini AI](https://img.shields.io/badge/Gemini-4%20Hydrogen%20%26%20Live-4285F4?style=flat-square&logo=google&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=flat-square&logo=sqlite&logoColor=white)
 
-## Key Features
-
-### Multi-Role Portals & Strict RBAC
-- **Admin Control Center (`/admin`)**:
-  - Live **Role Permission Matrix** for `teacher`, `student`, and `parent` roles.
-  - Full User CRUD (create/edit Name, Email, Password, Role, Student Code, Active status).
-  - **Parent–Student Linking** (parents can strictly view only Admin-linked children).
-  - **Classroom & Department Management** (Classroom Code, Degree, Department, Semester) with Classroom Inspector and Audit Logs.
-  - **Separate User Chat & Voice History Viewer** for auditing conversations per user.
-- **Teacher Analytics Workspace (`/teacher-dashboard`)**:
-  - **Multi-Classroom Selector & Creation**: Manage separate classrooms (e.g., `001 • CSE - Section A • B.E. (Semester 1)`), each with isolated students, sheets, attendance, and analytics.
-  - **CSV / Excel Grade Sheet Upload**: Supports Exam Types (`Midterm`, `Half-Yearly`, `Quarterly`, `Model`, `End-Semester`) and Semesters (`1–8`); auto-registers students from uploaded files.
-  - **Inline Marks, Attendance & Subject Management**: Edit student marks, attendance days/percentage, and login credentials directly from the **Smart Subject Heatmap**, plus add or rename subjects across a class sheet.
-  - **Student-Only Account Management**: Teachers can add, edit, bulk-import (with duplicate detection), and delete Student accounts only.
-  - **Analytics & Reports**: Score Distribution histograms, Subject Gaps, Attendance–Marks correlation ($r$), Class Leaderboard, Trend Predictions (*badged as statistical estimates*), and one-click **PDF** & **Excel** reports.
-- **Dedicated Student Portal (`/student-login` & `/student-dashboard`)**:
-  - Sign in using **Student Code** (e.g., `STU001`) or Email.
-  - Privacy-isolated view displaying only the logged-in student's **Total Marks**, **Overall Percentage**, **Attendance %**, **Grade**, **Subject-Wise Scores**, and **PDF Report Card**.
-- **Parent Portal (`/parent-dashboard`)**:
-  - Strictly isolated to Admin-linked children (`403 Forbidden` otherwise), displaying exam progress charts, subject scores, attendance percentage, and low-performance/attendance alerts.
-
-### RAG Pipeline & Gemini 4 Live Voice Assistant
-- **Clean Data Chunking & RAG (`backend/rag.py`)**: Splits uploaded sheets into Class Overview, Subject Summary, and Individual Student Record chunks indexed via batch Gemini embeddings (`gemini-embedding-2`) with local keyword fallback.
-- **Gemini 4 Live Voice (`backend/live_voice.py`, `frontend/voice.js`)**: Real-time bidirectional audio-to-audio streaming (`16kHz` PCM mic resampling + echo cancellation -> `gemini-4-live` -> `24kHz` PCM playback) with **Auto-Detect** spoken language matching and English chat transcript logging.
-- **Strict Domain Guardrails (`backend/chatbot.py`)**: Explains SmartMarks AI features and answers marks/attendance questions while refusing unrelated coding or off-topic requests.
-
-### 3D Glassmorphic UI
-- Responsive Light & Dark themes with translucent glass cards, multi-color KPI contrast, cursor-tracked 3D card tilt, Three.js login sculpture, ambient 3D dashboard geometry, and a morphing 3D voice orb.
+</div>
 
 ---
 
-## Project Structure
+## What Can You Do with SmartMarks AI?
 
-```text
-SmartMarks AI/
-├── .env.example                # Environment variable template
-├── .gitignore                  # Excludes .env, *.db, caches, and temp files
-├── requirements.txt            # Python dependencies
-├── SmartMarks_AI_Presentation_v2.pptx
-├── backend/
-│   ├── __init__.py
-│   ├── main.py                 # FastAPI app, HTML routes, REST APIs & WS /ws/live
-│   ├── database.py             # SQLite schema, safe migrations & default Admin seed
-│   ├── models.py               # Pydantic request/response schemas
-│   ├── auth.py                 # PBKDF2 password hashing, JWT & RBAC guards
-│   ├── admin.py                # Admin APIs: users, links, permissions, classes, audit, chats
-│   ├── analyzer.py             # Deterministic Pandas/NumPy stats, heatmap & predictions
-│   ├── rag.py                  # Sheet chunking & batch Gemini embeddings retrieval
-│   ├── reports.py              # ReportLab PDF & OpenPyXL Excel report generators
-│   ├── planner.py              # Study planner, practice questions & what-if calculator
-│   ├── chatbot.py              # Grounded multilingual chat + domain guardrails + fallback
-│   └── live_voice.py           # Gemini 4 Live bidirectional WebSocket audio bridge
-├── frontend/
-│   ├── login.html              # Staff / Admin / Parent / Student login & signup
-│   ├── student-login.html      # Dedicated Student login page (Code or Email)
-│   ├── teacher-dashboard.html  # Teacher workspace + Side AI Drawer
-│   ├── student-dashboard.html  # Student-only marks portal + Side AI Drawer
-│   ├── parent-dashboard.html   # Parent portal + Side AI Drawer
-│   ├── admin.html              # Admin Control Center + Side AI Drawer
-│   ├── styles.css              # Glassmorphic Light/Dark 3D design system
-│   ├── ui3d.js                 # Three.js 3D visuals, card tilt & acoustic voice orb
-│   ├── auth.js                 # Shared API client, route guards, theme & password toggles
-│   ├── assistant.js            # Collapsible Side AI Drawer & markdown formatting
-│   ├── voice.js                # 16kHz PCM mic capture & 24kHz Gemini Live playback
-│   ├── teacher.js              # Classrooms, CSV/XLSX upload, heatmap & edit modals
-│   ├── student.js              # Focused student marks, attendance & PDF report card
-│   ├── parent.js               # Linked children selector, alerts & progress charts
-│   └── admin.js                # Permission matrix, users, classrooms, audit & chat viewer
-├── sample_data/
-│   ├── sample_grades.csv       # Sample multi-subject class grade sheet
-│   └── sample_attendance.csv   # Sample attendance records
-└── tests/
-    └── test_smartmarks.py      # End-to-end pytest verification suite
-```
+SmartMarks AI turns raw `.csv` or `.xlsx` mark sheets into an interactive, role-based academic workspace:
+
+- **Instant Class Insights**: Automatically calculates class averages, pass rates, score distribution charts, subject gaps, and attendance correlations—with 100% accurate math.
+- **Separate Portals for Every Role**: Dedicated experiences for **Admins**, **Teachers**, **Students**, and **Parents**, each with strict data privacy.
+- **Multilingual AI Chat & Live Voice**: Open the side **Assistant & Live Voice** drawer to ask questions by typing or speaking naturally (auto-detects **Tamil, English, Hindi, Spanish, French**, and more).
+- **One-Click Reports**: Export formatted **PDF Report Cards**, **Class PDF Reports**, and **Multi-Sheet Excel Workbooks**.
 
 ---
 
-## Setup & Installation
+## Portals at a Glance
 
-### 1. Install Dependencies
+| Role | Login Page | What You Can Do |
+| :--- | :--- | :--- |
+| **Admin** | `/login` | Control role permissions, edit all users, link Parents to Students, manage Classrooms, inspect user chat logs, and view audit logs. |
+| **Teacher** | `/login` | Create multiple Classrooms (`001`, `002`), upload CSV/Excel marks & attendance, add/edit/delete Students, edit marks/passwords/subjects, and export PDF/Excel. |
+| **Student** | `/student-login` | Sign in with **Student Code** (e.g., `STU001`) or Email to view **only your own** Total Marks, Percentage, Attendance %, Subject scores, and PDF Report Card. |
+| **Parent** | `/login` | View **only your linked children's** exam progress, subject scores, attendance %, and low-performance/attendance alerts. |
+
+---
+
+## Quick Start (5 Minutes)
+
+### 1. Clone & Install Dependencies
 ```bash
+git clone <your-github-repo-url>
+cd "SmartMarks AI"
 pip install -r requirements.txt
 ```
 
-### 2. Configure Environment Variables
-Copy `.env.example` to `.env` and add your Gemini API key:
+### 2. Configure Your `.env` File
+Copy the template file and add your Gemini API key:
 ```bash
 cp .env.example .env
 ```
-Update `.env`:
+Open `.env` and fill in your key:
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
 GEMINI_TEXT_MODEL=gemini-4-hydrogen
@@ -106,18 +60,81 @@ ADMIN_EMAIL=admin@smartmarks.ai
 ADMIN_PASSWORD=Admin@123
 ```
 
-### 3. Run the Server
+### 3. Start the Application
 ```bash
 uvicorn backend.main:app --reload
 ```
-Open in your browser:
-- **Main Login**: `http://127.0.0.1:8000/login`
+Now open your browser:
+- **Main Login (Admin / Teacher / Parent)**: `http://127.0.0.1:8000/login`
 - **Dedicated Student Login**: `http://127.0.0.1:8000/student-login`
-- **Default Admin Credentials**: `admin@smartmarks.ai` / `Admin@123`
+
+> **Default Admin Login:** `admin@smartmarks.ai` &nbsp;|&nbsp; **Password:** `Admin@123`
 
 ---
 
-## Running Tests
+## How to Use (Step-by-Step)
+
+### For Teachers
+1. **Create a Classroom**: Click **`+ Class`** in the top bar to add a Classroom Code (e.g., `001`), Degree (`B.E.`, `B.Tech`, `B.Sc`), Department, Class Name, and Semester (`Semester 1–8`).
+2. **Upload Marks (or Try Sample Data)**:
+   - Open the **Upload & Students** tab, select the Exam Type (`Midterm`, `Half-Yearly`, `Quarterly`, `Model`, `End-Semester`), Semester, and Pass Mark, then drop your `.csv` or `.xlsx` file.
+   - Or click **`Load Sample Data`** in the header for an instant 12-student demo.
+   - Students in the uploaded file are automatically registered so they can log in right away (default password: `Student@123`).
+3. **Edit Marks, Attendance & Logins**:
+   - Open **Subject Heatmap** and click **`Edit`** next to any student to update their Name, Student Code, Email, Password, Attended/Total Days, and Subject Marks—or use **`+ Add Subject`** / **`Rename Subject`**.
+4. **Ask the AI Assistant**:
+   - Click **`Assistant & Live Voice`** in the top right to ask about class averages, weakest subjects, at-risk students, or how to use platform features.
+
+### For Students
+1. Go to `http://127.0.0.1:8000/student-login`.
+2. Sign in with your **Student Code** (e.g., `STU001`) or **Email** and Password.
+3. View your **Total Marks**, **Overall Percentage**, **Attendance %**, **Subject-Wise Scores**, and download your **Report Card PDF**.
+
+---
+
+## Project Structure
+
+```text
+SmartMarks AI/
+├── .env.example                # Environment template (copy to .env)
+├── .gitignore                  # Protects .env and smartmarks.db from Git commits
+├── requirements.txt            # Python packages
+├── backend/
+│   ├── main.py                 # FastAPI server, page routes & REST endpoints
+│   ├── database.py             # SQLite tables & automatic migrations
+│   ├── auth.py                 # JWT authentication & role-based access control
+│   ├── admin.py                # Admin permissions, users, classrooms & chat audit
+│   ├── analyzer.py             # Pandas/NumPy marks, heatmap & attendance analytics
+│   ├── rag.py                  # Smart chunking & Gemini embedding retrieval
+│   ├── reports.py              # PDF & Excel report generation
+│   ├── planner.py              # Study planner, practice questions & what-if tools
+│   ├── chatbot.py              # Grounded multilingual AI chat with domain guardrails
+│   └── live_voice.py           # Real-time Gemini 4 Live WebSocket voice bridge
+├── frontend/
+│   ├── login.html              # Staff / Admin / Parent / Student login
+│   ├── student-login.html      # Dedicated Student login portal
+│   ├── teacher-dashboard.html  # Teacher analytics & classroom workspace
+│   ├── student-dashboard.html  # Student personal marks dashboard
+│   ├── parent-dashboard.html   # Parent linked-children portal
+│   ├── admin.html              # Admin control center
+│   └── styles.css & *.js       # 3D glassmorphic UI, Chart.js & Web Audio streaming
+├── sample_data/                # Ready-to-test sample CSV files
+└── tests/
+    └── test_smartmarks.py      # Automated end-to-end test suite
+```
+
+---
+
+## Running Automated Tests
+
 ```bash
 python -m pytest -v
 ```
+
+---
+
+## Troubleshooting
+
+- **Live Voice microphone not responding?** Make sure you open the site on `http://127.0.0.1:8000` or `http://localhost:8000` in Chrome/Edge and grant microphone permission.
+- **Gemini Live connection error?** Confirm your `GEMINI_API_KEY` in `.env` has Gemini Live API access enabled.
+- **Changes not visible in browser?** Press `Ctrl + Shift + R` (or `F5`) to reload updated assets.
